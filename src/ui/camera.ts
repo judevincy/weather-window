@@ -290,6 +290,21 @@ export class CameraView {
     }
 
     const radius = Math.max(13, f * Math.tan(0.27 * RAD) * 2);
+    if (!frame.live) {
+      // Where the sun really is, for comparison while the timeline is moved.
+      const now = sunPosition(Date.now(), frame.location.lat, frame.location.lon);
+      const p = now.alt > -1 ? project(direction(now)) : null;
+      if (inside(p, radius)) {
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], radius, 0, 7);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        text('Now', p[0], p[1] + radius + 14, '#fff', 13);
+      }
+    }
     if (scene.sun.alt > -1) {
       const p = project(scene.sunDir);
       if (inside(p, radius)) {
@@ -337,14 +352,21 @@ export class CameraView {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = colour;
+    // A long shaft: a bare triangle does not show which corner is the tip.
     ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(0, -8);
-    ctx.lineTo(0, 8);
-    ctx.fill();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(18, 0);
+    ctx.moveTo(8, -9);
+    ctx.lineTo(18, 0);
+    ctx.lineTo(8, 9);
+    ctx.strokeStyle = 'rgba(8, 12, 26, 0.65)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
     ctx.restore();
-    text(name, x - Math.cos(angle) * 6, y + 18, colour);
+    text(name, x - Math.cos(angle) * 8, y + 16 + Math.abs(Math.sin(angle)) * 16, colour);
   }
 
   private moon(p: [number, number], r: number, scene: Scene, cam: Pose): void {

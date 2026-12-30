@@ -292,6 +292,8 @@ async function openCamera(): Promise<void> {
     return fail(refused ? 'Camera access was refused. Allow it in your browser or app settings.' : 'No camera available.');
   }
   document.body.classList.add('camera');
+  live = true; // start with the sky as it is now
+  playing = false;
   cameraButton.textContent = 'Close camera';
   if (home && (home.lat !== settings.location.lat || home.lon !== settings.location.lon)) {
     notify(`This is the sky over ${settings.location.name}. Close the camera and pick ${home.name} for where you are.`);

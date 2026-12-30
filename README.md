@@ -54,7 +54,7 @@ Go to **Settings > Devices & services > Add integration** and choose **Weather W
 | Drag, swipe or press ← → | Look around |
 | Turn your phone or tablet | Look around with the compass (https only) |
 | **Compass** | Turn compass following on or off |
-| **Camera** | Phones and tablets: see the sky over your real surroundings. Drag to line it up, pinch to resize |
+| **Camera** | Phones and tablets: see the sky over your real surroundings. Drag to line it up, pinch to resize. Move the timeline to look ahead; a dashed ring marks the sun now |
 | **View** | Choose the scenery, window frame, slow pan or scene change |
 | Press `H` or **Zen** | Hide or show the controls |
 | Move the bottom slider | Jump to any hour in the next 7 days |
