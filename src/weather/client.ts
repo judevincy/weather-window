@@ -38,9 +38,20 @@ export function parseForecast(json: unknown, now = Date.now()): Forecast {
   };
 }
 
+/** The service refused because this network has used up its free requests. */
+export class BusyError extends Error {
+  constructor(readonly waitMs: number) {
+    super('HTTP 429');
+  }
+}
+
 async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  if (res.status === 429) {
+    const { reason } = (await res.json().catch(() => ({}))) as { reason?: string };
+    throw new BusyError(/minute/i.test(reason ?? '') ? 2 * 60_000 : 60 * 60_000);
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }

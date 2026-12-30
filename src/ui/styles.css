@@ -95,7 +95,8 @@ dd { text-align: right; font-variant-numeric: tabular-nums; }
 #camera, #ar { position: fixed; inset: 0; width: 100%; height: 100%; }
 #camera { object-fit: cover; background: #000; }
 #ar { touch-action: none; }
-#camera-toggle[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); }
-body.camera :is(#compass, #window, #view, .search, #preset, .heading, #compass-toggle, #view-toggle, #quality) { display: none; }
+:is(#camera-toggle, #line-up)[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); }
+body.camera :is(#compass, #window, #view, .search, #preset, .heading, #compass-toggle, #view-toggle, #quality, #unit) { display: none; }
 body.camera :is(.telemetry dl, .telemetry .clouds, .feels) { display: none; }
 body.camera .telemetry { width: auto; }
+body.camera #status { top: auto; bottom: 176px; pointer-events: none; }

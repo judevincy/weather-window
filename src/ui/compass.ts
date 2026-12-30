@@ -48,29 +48,85 @@ export function headingOf({ up, forward }: Pose): number | null {
 /** True for touch-first devices that expose orientation events. */
 export const hasCompass = (): boolean => 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches;
 
+const wrap180 = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
+
+const SETTLE_MS = 2000; // follow the compass closely at first
+const FOLLOW_S = 8; // then only slowly, so a magnetic disturbance barely shows
+const MAX_DRIFT = 0.5; // degrees per second
+const SWING = 15; // degrees of disagreement worth telling the user about
+
+/**
+ * The gyroscope gives smooth motion but has no idea where north is; the compass knows
+ * north but swings near metal and magnets. So the gyroscope moves the view and the
+ * compass only steers it, slowly.
+ */
 export class Compass {
   active = false;
   /** Latest bearing, or null until the sensor reports. */
   heading: number | null = null;
   pose: Pose | null = null;
-  /** iOS: difference between its free-running angle and true compass bearings. */
+  /** Ignore the compass and trust the gyroscope: set once the user has lined the view up. */
+  hold = false;
+  /** Called at most once a minute, when the compass stops agreeing with the gyroscope. */
+  onSwing: (() => void) | null = null;
+
+  /** Added to the free-running alpha to make it a true bearing. */
   private offset: number | null = null;
+  private free: { alpha: number; heading: number | null; at: number } | null = null;
+  private settledAt: number | null = null;
+  private trackedAt = 0;
+  private swingSince: number | null = null;
+  private warnedAt = -Infinity;
+
+  private track(measured: number, reliable: boolean): void {
+    const now = performance.now();
+    const dt = Math.min(0.2, (now - this.trackedAt) / 1000);
+    this.trackedAt = now;
+    if (this.offset === null) this.offset = measured;
+    if (!reliable || this.hold) {
+      this.swingSince = null;
+      return;
+    }
+    this.settledAt ??= now + SETTLE_MS;
+    const error = wrap180(measured - this.offset);
+    if (now < this.settledAt) {
+      this.offset += error * (1 - Math.exp(-dt / 0.3));
+      return;
+    }
+    const step = error * (1 - Math.exp(-dt / FOLLOW_S));
+    this.offset += Math.max(-MAX_DRIFT * dt, Math.min(MAX_DRIFT * dt, step));
+
+    if (Math.abs(error) < SWING) this.swingSince = null;
+    else this.swingSince ??= now;
+    if (this.swingSince !== null && now - this.swingSince > 1500 && now - this.warnedAt > 60_000) {
+      this.warnedAt = now;
+      this.onSwing?.();
+    }
+  }
 
   private listener = (event: Event): void => {
     const e = event as OrientationEvent;
     if (e.alpha === null || e.beta === null || e.gamma === null) return;
+    const angle = screen.orientation?.angle ?? 0;
+    const now = performance.now();
     let alpha = e.alpha;
     if (typeof e.webkitCompassHeading === 'number') {
-      // iOS reports where the top edge points, which is meaningless near upright, so
-      // learn the offset while the phone is tilted and rely on the gyroscope after that.
-      if (this.offset === null || Math.abs(e.beta) < 65) {
-        const measured = 360 - e.webkitCompassHeading - alpha;
-        const change = (((measured - (this.offset ?? measured)) % 360) + 540) % 360 - 180;
-        this.offset = (this.offset ?? measured) + change * 0.1;
-      }
+      // iOS reports where the top edge points, which is meaningless near upright.
+      if (e.webkitCompassHeading >= 0) this.track(360 - e.webkitCompassHeading - alpha, Math.abs(e.beta) < 65);
+      if (this.offset === null) return;
       alpha += this.offset;
-    } else if (!e.absolute) return; // relative readings have no north
-    this.pose = poseFrom(alpha, e.beta, e.gamma, screen.orientation?.angle ?? 0);
+    } else if (e.absolute) {
+      if (this.free && now - this.free.at < 500) {
+        const north = headingOf(poseFrom(alpha, e.beta, e.gamma, angle));
+        if (north !== null && this.free.heading !== null) this.track(this.free.heading - north, true);
+        return; // the gyroscope reading draws the view
+      }
+    } else {
+      this.free = { alpha, heading: headingOf(poseFrom(alpha, e.beta, e.gamma, angle)), at: now };
+      if (this.offset === null) return; // no north yet
+      alpha += this.offset;
+    }
+    this.pose = poseFrom(alpha, e.beta, e.gamma, angle);
     this.heading = headingOf(this.pose) ?? this.heading;
   };
 
@@ -92,7 +148,8 @@ export class Compass {
 
   stop(): void {
     this.active = false;
-    this.heading = this.pose = this.offset = null;
+    this.heading = this.pose = this.offset = this.free = this.settledAt = this.swingSince = null;
+    this.hold = false;
     window.removeEventListener('deviceorientationabsolute', this.listener);
     window.removeEventListener('deviceorientation', this.listener);
   }

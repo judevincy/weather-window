@@ -27,7 +27,7 @@ const audio = new AudioEngine(settings.volume);
 let forecast: Forecast | null = null;
 let source: Source = 'live';
 let generation = 0;
-let loadedAt = 0;
+let nextLoad = 0;
 let live = true;
 let manualTime = Date.now();
 let playing = false;
@@ -70,11 +70,14 @@ async function load(): Promise<void> {
   if (mine !== generation) return; // a newer location won the race
   forecast = result.forecast;
   source = result.source;
+  const { busyUntil } = result;
   // Age cached data from when it was fetched, so it still refreshes on time.
-  loadedAt = source === 'live' || source === 'cache' ? forecast.fetchedAt : Date.now();
+  nextLoad = busyUntil ?? (source === 'live' || source === 'cache' ? forecast.fetchedAt + CACHE_TTL : Date.now() + RETRY_OFFLINE);
   scrubber.setForecast(forecast);
   setStatus(
-    source === 'demo' ? 'Offline: showing a demo sky. Retrying automatically.'
+    busyUntil && source === 'demo' ? 'The weather service has had too many requests from your network. Showing a demo sky and trying again later.'
+    : busyUntil ? 'The weather service is busy. Showing the last saved forecast.'
+    : source === 'demo' ? 'Offline: showing a demo sky. Retrying automatically.'
     : source === 'stale' ? 'Offline: showing the last saved forecast.'
     : '',
   );
@@ -90,10 +93,8 @@ function selectLocation(loc: Location): void {
 }
 
 function refreshIfDue(): void {
-  const age = Date.now() - loadedAt;
-  const due = source === 'demo' || source === 'stale' ? RETRY_OFFLINE : CACHE_TTL;
-  if (forecast && age > due) {
-    loadedAt = Date.now();
+  if (forecast && Date.now() > nextLoad) {
+    nextLoad = Date.now() + RETRY_OFFLINE;
     void load();
   }
 }
@@ -257,7 +258,36 @@ if (hasCompass()) {
 // --- camera view (phones and tablets) ----------------------------------------
 
 const cameraButton = byId<HTMLButtonElement>('camera-toggle');
-const camera = new CameraView(settings.cameraFov, (cameraFov) => saveSettings({ cameraFov }), () => closeCamera());
+const camera = new CameraView(settings.cameraFov, (cameraFov) => saveSettings({ cameraFov }), () => closeCamera(), (result) => {
+  if (result === 'moved') compass.hold = true; // the user knows better than the compass
+  if (result === 'moved') return;
+  compass.hold = result === 'lined-up' || (compass.hold && result === 'too-far');
+  endLineUp();
+  notify(
+    result === 'lined-up' ? 'Lined up.'
+    : result === 'reset' ? 'Back to the phone compass.'
+    : 'That is too far from the height of the sun or moon. Tap Line up to try again.',
+  );
+});
+const lineUpButton = byId<HTMLButtonElement>('line-up');
+function endLineUp(): void {
+  camera.cancelTap();
+  lineUpButton.setAttribute('aria-pressed', 'false');
+}
+lineUpButton.addEventListener('click', () => {
+  if (lineUpButton.getAttribute('aria-pressed') === 'true') {
+    endLineUp();
+    return setStatus('');
+  }
+  if (!camera.awaitTap(settings.location)) return notify('The sun and moon are both down. Drag the view to line it up instead.');
+  lineUpButton.setAttribute('aria-pressed', 'true');
+  setStatus('Tap the real sun or moon on the screen. Do not look straight at the sun.');
+});
+compass.onSwing = () => {
+  if (camera.active && lineUpButton.getAttribute('aria-pressed') !== 'true') {
+    notify('The compass is unsteady. Move your phone in a figure of 8, away from metal, or tap Line up.');
+  }
+};
 let cameraWanted = false;
 let compassBefore = false;
 
@@ -265,6 +295,9 @@ function closeCamera(): void {
   if (!cameraWanted) return;
   cameraWanted = false;
   camera.close();
+  endLineUp();
+  compass.hold = false;
+  lineUpButton.hidden = true;
   document.body.classList.remove('camera');
   cameraButton.setAttribute('aria-pressed', 'false');
   cameraButton.textContent = 'Camera';
@@ -295,9 +328,10 @@ async function openCamera(): Promise<void> {
   live = true; // start with the sky as it is now
   playing = false;
   cameraButton.textContent = 'Close camera';
+  lineUpButton.hidden = false;
   if (home && (home.lat !== settings.location.lat || home.lon !== settings.location.lon)) {
     notify(`This is the sky over ${settings.location.name}. Close the camera and pick ${home.name} for where you are.`);
-  } else notify('Drag to line it up with the real sun or moon. Pinch to resize.');
+  } else notify('Sun or moon in the wrong place? Tap Line up, or drag. Pinch to resize.');
   window.setTimeout(() => {
     if (camera.active && !compass.pose) fail('No compass reading from this device, so the sky cannot be lined up.');
   }, 4000);

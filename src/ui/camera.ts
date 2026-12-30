@@ -2,7 +2,7 @@
  * Camera view: the live back camera with the sun, moon, stars and forecast weather
  * drawn over it. The video never leaves the page: it is neither recorded nor sent.
  */
-import { DEG, RAD, clamp, direction, localSiderealDeg, sunPosition, toHorizontal } from '../astro';
+import { DEG, RAD, clamp, direction, localSiderealDeg, moonPosition, sunPosition, toHorizontal } from '../astro';
 import { STARS } from '../astro/stars';
 import type { Scene } from '../render/lighting';
 import type { Location } from '../weather/types';
@@ -34,6 +34,7 @@ const unit = (v: Vec3): Vec3 => {
   return [v[0] / n, v[1] / n, v[2] / n];
 };
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const wrap180 = (a: number): number => ((((a + 180) % 360) + 360) % 360) - 180;
 const random = (n: number): number => {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return x - Math.floor(x);
@@ -53,14 +54,17 @@ export class CameraView {
   private pitch = 0;
   private path: SunPath = { key: '', points: [], events: [] };
   private clock = 0;
+  /** Set while waiting for the user to tap the real sun or moon. */
+  private targets: Vec3[] | null = null;
 
-  constructor(private fov: number | null, private onFov: (fov: number | null) => void, private onEnded: () => void) {
+  constructor(private fov: number | null, private onFov: (fov: number | null) => void, private onEnded: () => void, private onAligned: (result: 'moved' | 'lined-up' | 'too-far' | 'reset') => void) {
     this.initGestures();
     this.reset.addEventListener('click', () => {
       this.yaw = this.pitch = 0;
       this.fov = null;
       this.onFov(null);
       this.reset.hidden = true;
+      this.onAligned('reset');
     });
   }
 
@@ -80,6 +84,8 @@ export class CameraView {
     this.video.srcObject = stream;
     this.video.hidden = this.canvas.hidden = false;
     this.pose = null;
+    this.targets = null;
+    this.reset.hidden = !this.yaw && !this.pitch;
     this.active = true;
     await this.video.play().catch(() => undefined); // autoplays anyway: muted and inline
     return true;
@@ -94,6 +100,52 @@ export class CameraView {
     this.active = false;
   }
 
+  /** Waits for a tap on the real sun or moon. False if neither is up. */
+  awaitTap(loc: Location): boolean {
+    const now = Date.now();
+    const sun = sunPosition(now, loc.lat, loc.lon);
+    const moon = moonPosition(now, loc.lat, loc.lon, sun);
+    this.targets = [];
+    if (sun.alt > 0) this.targets.push(direction(sun));
+    if (moon.alt > 0 && moon.illumination > 0.04) this.targets.push(direction(moon)); // a thinner moon cannot be seen
+    if (!this.targets.length) this.targets = null;
+    return this.targets !== null;
+  }
+
+  cancelTap(): void {
+    this.targets = null;
+  }
+
+  /** Works out the corrections that put the nearest target under the tapped point. */
+  private lineUp(x: number, y: number): void {
+    const targets = this.targets;
+    this.targets = null;
+    if (!targets || !this.pose) return;
+    const f = this.focal();
+    const [a, b, c] = unit([(x - this.canvas.clientWidth / 2) / f, (this.canvas.clientHeight / 2 - y) / f, 1]);
+    const { right, up, forward } = this.pose;
+    const tapped = (yaw: number, pitch: number): Vec3 => {
+      const cam = this.correct(this.pose!, yaw, pitch);
+      return cam.right.map((v, i) => v * a + cam.up[i]! * b + cam.forward[i]! * c) as Vec3;
+    };
+    const seen = tapped(this.yaw, this.pitch);
+    const target = targets.reduce((best, t) => (dot(t, seen) > dot(best, seen) ? t : best));
+    // Pitch sets the height of the tapped ray: A cos p + B sin p = K. Then yaw sets its bearing.
+    const A = b * up[1] + c * forward[1];
+    const B = c * up[1] - b * forward[1];
+    const K = (target[1] - a * right[1]) / Math.hypot(A, B);
+    const middle = Math.atan2(B, A);
+    const pitches = Math.abs(K) > 1 ? [] : [middle + Math.acos(K), middle - Math.acos(K)].map((p) => wrap180(p * DEG));
+    const pitch = pitches.sort((p, q) => Math.abs(p) - Math.abs(q))[0];
+    // Gravity makes height reliable, so a big error there means something else was tapped.
+    if (pitch === undefined || Math.abs(pitch) > 8) return this.onAligned('too-far');
+    const from = tapped(0, pitch);
+    this.pitch = pitch;
+    this.yaw = wrap180((Math.atan2(target[0], target[2]) - Math.atan2(from[0], from[2])) * DEG);
+    this.reset.hidden = false;
+    this.onAligned('lined-up');
+  }
+
   /** Focal length in CSS pixels, allowing for the crop that `object-fit: cover` makes. */
   private focal(): number {
     const w = this.canvas.clientWidth;
@@ -104,7 +156,7 @@ export class CameraView {
     return long / 2 / Math.tan(((this.fov ?? DEFAULT_FOV) * RAD) / 2);
   }
 
-  /** One finger lines the drawing up with the real sky; two fingers resize it. */
+  /** One finger drags the drawing onto the real sky; two fingers resize it; a tap can line it up. */
   private initGestures(): void {
     const c = this.canvas;
     const touches = new Map<number, [number, number]>();
@@ -112,7 +164,11 @@ export class CameraView {
       const [a, b] = [...touches.values()];
       return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
     };
+    let start: [number, number] = [0, 0];
+    let dragging = false;
     c.addEventListener('pointerdown', (e) => {
+      start = [e.clientX, e.clientY];
+      dragging = false;
       touches.set(e.pointerId, [e.clientX, e.clientY]);
       c.setPointerCapture(e.pointerId);
     });
@@ -122,11 +178,15 @@ export class CameraView {
       const before = spread();
       touches.set(e.pointerId, [e.clientX, e.clientY]);
       if (touches.size === 1) {
+        if (this.targets) return; // waiting for a tap, so ignore a wobbling finger
+        if (!dragging && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6) return;
+        dragging = true;
         const f = this.focal();
         // Bearings crowd together higher up, so turn further there to keep up with the finger.
         const level = Math.max(0.2, Math.hypot(this.pose?.forward[0] ?? 1, this.pose?.forward[2] ?? 0));
         this.yaw -= ((e.clientX - from[0]) / f / level) * DEG;
         this.pitch = clamp(this.pitch + ((e.clientY - from[1]) / f) * DEG, -30, 30);
+        this.onAligned('moved');
       } else if (touches.size === 2 && before > 0) {
         const half = Math.tan(((this.fov ?? DEFAULT_FOV) * RAD) / 2) * (before / Math.max(1, spread()));
         this.fov = clamp(2 * Math.atan(half) * DEG, 35, 110);
@@ -135,6 +195,7 @@ export class CameraView {
     });
     const release = (e: PointerEvent): void => {
       if (touches.size === 2) this.onFov(this.fov);
+      else if (this.targets && e.type === 'pointerup' && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 16) this.lineUp(e.clientX, e.clientY);
       touches.delete(e.pointerId);
     };
     c.addEventListener('pointerup', release);
@@ -152,16 +213,20 @@ export class CameraView {
       const right = unit(cross(mix(old.up, target.up), forward));
       this.pose = { forward, right, up: cross(forward, right) };
     }
+    return this.correct(this.pose!, this.yaw, this.pitch);
+  }
+
+  private correct(pose: Pose, yaw: number, pitch: number): Pose {
     const turn = (v: Vec3): Vec3 => {
-      const c = Math.cos(this.yaw * RAD);
-      const s = Math.sin(this.yaw * RAD);
+      const c = Math.cos(yaw * RAD);
+      const s = Math.sin(yaw * RAD);
       return [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s];
     };
-    const right = turn(this.pose!.right);
-    const up = turn(this.pose!.up);
-    const forward = turn(this.pose!.forward);
-    const c = Math.cos(this.pitch * RAD);
-    const s = Math.sin(this.pitch * RAD);
+    const right = turn(pose.right);
+    const up = turn(pose.up);
+    const forward = turn(pose.forward);
+    const c = Math.cos(pitch * RAD);
+    const s = Math.sin(pitch * RAD);
     const tilt = (a: Vec3, b: Vec3, ka: number, kb: number): Vec3 => [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
     return { right, up: tilt(up, forward, c, -s), forward: tilt(forward, up, c, s) };
   }

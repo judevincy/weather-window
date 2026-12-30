@@ -13,7 +13,7 @@ A 360° sky and weather panorama with its own soundscape, in your Home Assistant
 
 [Features](#features) · [Install](#install) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.jpg" alt="Weather Window showing a live sky over an Alpine valley" width="760">
+<img src="docs/timelapse.gif" alt="A forecast day played as a timelapse: morning drizzle, sunshine, then dusk" width="720">
 
 Built with Claude.
 
@@ -33,6 +33,11 @@ Built with Claude.
 - Optional slow pan and automatic scenery change
 - City search, five preset places, °C or °F, and a zen mode that hides the controls
 - Starts at your Home Assistant home location
+
+<div align="center">
+<img src="docs/camera.jpg" alt="Camera view with the sun's path and hour marks drawn over a real cloudy sky" width="560"><br>
+<em>Camera view on a phone</em>
+</div>
 
 ## Install
 
@@ -54,7 +59,7 @@ Go to **Settings > Devices & services > Add integration** and choose **Weather W
 | Drag, swipe or press ← → | Look around |
 | Turn your phone or tablet | Look around with the compass (https only) |
 | **Compass** | Turn compass following on or off |
-| **Camera** | Phones and tablets: see the sky over your real surroundings. Drag to line it up, pinch to resize. Move the timeline to look ahead; a dashed ring marks the sun now |
+| **Camera** | Phones and tablets: see the sky over your real surroundings. Tap **Line up**, then tap the real sun or moon on the screen (do not look straight at the sun). You can also drag to line it up and pinch to resize. Move the timeline to look ahead; a dashed ring marks the sun now |
 | **View** | Choose the scenery, window frame, slow pan or scene change |
 | Press `H` or **Zen** | Hide or show the controls |
 | Move the bottom slider | Jump to any hour in the next 7 days |
@@ -90,11 +95,12 @@ A link can open a given place: `/?lat=57.12&lon=-4.71&name=Highlands`.
 |---|---|
 | **Weather Window** is missing from Add integration | Restart Home Assistant, then refresh the browser |
 | "Offline: showing a demo sky" | The browser can reach `api.open-meteo.com` |
+| "The weather service has had too many requests" | Open-Meteo limits free requests per internet address, which a VPN or shared connection can use up. It tries again within an hour |
 | City search does not work | The browser can reach `geocoding-api.open-meteo.com` |
 | Compass does nothing | Open Home Assistant by its `https://` address. Tap the sky or **Compass** once and allow access |
 | No **Camera** button | It only appears on phones and tablets |
 | Camera does not open | Use the `https://` address and allow camera and motion access |
-| Camera view is off to one side | Phone compasses are often 5 to 15° out. Drag it until it matches the real sun or moon |
+| Camera view is off to one side | Phone compasses are often 5 to 15° out, more near metal, cars or a magnetic case. Move the phone in a figure of 8, or tap **Line up**. **Reset** goes back to the compass |
 | No sound | Press **Sound off**. Sound never starts by itself |
 | Slow or choppy | Press **HQ** to switch to **LQ** |
 | Old version still showing after an update | Restart Home Assistant, then refresh the browser |
@@ -117,6 +123,7 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 - Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 hours old) is used, then a demo sky.
 - The view reaches about 72° above the horizon, so a sun or moon almost overhead is out of frame.
 - Your home location is passed to the panel in the address fragment. Forecast requests for it go from your browser to Open-Meteo.
+- In the camera view the gyroscope moves the picture and the compass only corrects it slowly. Once you line it up, the compass is ignored until you tap **Reset** or close the camera.
 - The camera picture stays on your device. It is never recorded or uploaded, and the camera switches off when you leave the page.
 - Star positions: d3-celestial (BSD 3-Clause), see `public/THIRD_PARTY.md`.
 - Scenery: CC0 panoramas from [Poly Haven](https://polyhaven.com/), see `public/scenery/CREDITS.md`.
