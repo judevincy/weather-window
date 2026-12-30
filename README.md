@@ -13,7 +13,7 @@ A 360° sky and weather panorama with its own soundscape, in your Home Assistant
 
 [Features](#features) · [Install](#install) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-<img src="docs/screenshot.jpg" alt="Weather Window showing an evening sky over hills in the Scottish Highlands" width="760">
+<img src="docs/screenshot.jpg" alt="Weather Window showing a live sky over an Alpine valley" width="760">
 
 Built with Claude.
 
@@ -28,7 +28,8 @@ Built with Claude.
 - Wind, rain, thunder and night sounds, all generated in the browser
 - On phones and tablets the view follows the compass, so it turns as you do
 - Optional window frames (cottage, sash, picture window) with raindrops on the glass
-- Optional slow pan
+- Six real 360° landscapes (Alps, forest, lake, beach, city, snow) or drawn hills, with the live sky behind them
+- Optional slow pan and automatic scenery change
 - City search, five preset places, °C or °F, and a zen mode that hides the controls
 - Starts at your Home Assistant home location
 
@@ -52,7 +53,7 @@ Go to **Settings > Devices & services > Add integration** and choose **Weather W
 | Drag, swipe or press ← → | Look around |
 | Turn your phone or tablet | Look around with the compass (https only) |
 | **Compass** | Turn compass following on or off |
-| **View** | Choose a window frame or slow pan |
+| **View** | Choose the scenery, window frame, slow pan or scene change |
 | Press `H` or **Zen** | Hide or show the controls |
 | Move the bottom slider | Jump to any hour in the next 7 days |
 | ▶ | Play a timelapse |
@@ -111,6 +112,7 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 - Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 hours old) is used, then a demo sky.
 - The view reaches about 72° above the horizon, so a sun or moon almost overhead is out of frame.
 - Your home location is passed to the panel in the address fragment. Forecast requests for it go from your browser to Open-Meteo.
+- Scenery: CC0 panoramas from [Poly Haven](https://polyhaven.com/), see `public/scenery/CREDITS.md`.
 - Data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use). Check its terms.
 - Code: `src/shaders/` graphics, `src/astro/` sun and moon, `src/weather/` forecast, `src/audio/` sound, `src/ui/` controls.
 

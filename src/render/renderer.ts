@@ -122,7 +122,17 @@ export class Renderer {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.photo.image);
+    let source: HTMLImageElement | HTMLCanvasElement = this.photo.image;
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    if (source.width > max) {
+      // Older devices: shrink to the largest power-of-two width they accept.
+      const small = document.createElement('canvas');
+      small.width = 2 ** Math.floor(Math.log2(max));
+      small.height = small.width / 4;
+      small.getContext('2d')!.drawImage(source, 0, 0, small.width, small.height);
+      source = small;
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.activeTexture(gl.TEXTURE0);
   }
 

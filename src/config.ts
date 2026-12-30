@@ -61,7 +61,7 @@ export function loadSettings(): Settings {
     sound: s.sound === true,
     quality: s.quality === 'low' ? 'low' : 'high',
     compass: s.compass !== false,
-    scenery: typeof s.scenery === 'string' ? s.scenery : 'hills',
+    scenery: typeof s.scenery === 'string' ? s.scenery : 'alps',
     frame: FRAMES.includes(s.frame as Frame) ? (s.frame as Frame) : 'none',
     autoPan: s.autoPan === true,
     cycle: s.cycle === true,

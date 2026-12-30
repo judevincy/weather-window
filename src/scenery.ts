@@ -9,6 +9,16 @@ export interface Scenery {
   photo?: { file: string; top: number; bottom: number };
 }
 
-export const SCENERY: Scenery[] = [{ id: 'hills', name: 'Drawn hills' }];
+const photo = (id: string, name: string): Scenery => ({ id, name, photo: { file: `${id}.webp`, top: 45, bottom: -45 } });
+
+export const SCENERY: Scenery[] = [
+  photo('alps', 'Alpine valley'),
+  photo('forest', 'Forest edge'),
+  photo('lake', 'Lake pier'),
+  photo('beach', 'Beach'),
+  photo('city', 'City rooftops'),
+  photo('snow', 'Snowy hillside'),
+  { id: 'hills', name: 'Drawn hills' },
+];
 
 export const sceneryById = (id: string): Scenery => SCENERY.find((s) => s.id === id) ?? SCENERY[0]!;

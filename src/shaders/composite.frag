@@ -148,7 +148,7 @@ vec3 scenery(vec3 col, float el, float az, vec3 haze) {
   float golden = smoothstep(-6.0, 2.0, uSunAlt) * (1.0 - smoothstep(4.0, 18.0, uSunAlt)) * (1.0 - uOvercast);
   float lum = dot(p.rgb, vec3(0.3, 0.55, 0.15));
   vec3 lit = mix(p.rgb, vec3(lum), uOvercast * 0.35 + (1.0 - day) * 0.5);
-  lit *= mix(vec3(0.085, 0.11, 0.19), vec3(1.0 - 0.28 * uOvercast - 0.2 * uStorm), day);
+  lit *= mix(vec3(0.19, 0.245, 0.4), vec3(1.0 - 0.28 * uOvercast - 0.2 * uStorm), day);
   lit *= mix(vec3(1.0), vec3(1.18, 0.9, 0.68), golden);
   lit += vec3(0.25, 0.28, 0.4) * uFlash * 0.3;
   float far = smoothstep(-0.2, 0.05, el);
