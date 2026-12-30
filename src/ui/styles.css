@@ -41,7 +41,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
 dt { color: var(--dim); }
 dd { text-align: right; font-variant-numeric: tabular-nums; }
 #wind-arrow { display: inline-block; }
-.clouds { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; margin-top: 8px; font-size: 10px; color: var(--dim); }
+.clouds { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; margin-top: 8px; font-size: 11px; white-space: nowrap; color: var(--dim); }
 .clouds i { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .clouds b { display: block; height: 100%; width: 0; background: #dbe5ff; }
 
