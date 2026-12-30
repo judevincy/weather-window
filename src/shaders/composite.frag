@@ -19,6 +19,11 @@ uniform float uSnow;
 uniform float uSlant;         // horizontal drift per unit fall, screen space
 uniform float uFlash;
 uniform float uFlashAz;
+uniform sampler2D uScene;
+uniform float uPhoto;
+uniform float uSceneTop;      // radians
+uniform float uSceneBottom;
+uniform float uGlass;
 
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -131,6 +136,39 @@ vec3 terrain(vec3 col, float el, float az, float slope, vec3 haze) {
   return col;
 }
 
+// Drawn ridges are stretched vertically so they loom nearer.
+const float RELIEF = 1.8;
+
+// Photo cut-out, relit for the time of day and weather.
+vec3 scenery(vec3 col, float el, float az, vec3 haze) {
+  float v = (uSceneTop - el) / (uSceneTop - uSceneBottom);
+  if (v <= 0.0) return col;
+  vec4 p = texture2D(uScene, vec2(fract(az / (2.0 * PI)), min(v, 0.999)));
+  float day = smoothstep(-9.0, 12.0, uSunAlt);
+  float golden = smoothstep(-6.0, 2.0, uSunAlt) * (1.0 - smoothstep(4.0, 18.0, uSunAlt)) * (1.0 - uOvercast);
+  float lum = dot(p.rgb, vec3(0.3, 0.55, 0.15));
+  vec3 lit = mix(p.rgb, vec3(lum), uOvercast * 0.35 + (1.0 - day) * 0.5);
+  lit *= mix(vec3(0.085, 0.11, 0.19), vec3(1.0 - 0.28 * uOvercast - 0.2 * uStorm), day);
+  lit *= mix(vec3(1.0), vec3(1.18, 0.9, 0.68), golden);
+  lit += vec3(0.25, 0.28, 0.4) * uFlash * 0.3;
+  float far = smoothstep(-0.2, 0.05, el);
+  lit = mix(lit, haze, uHaze * (0.25 + 0.6 * far));
+  return mix(col, lit, p.a);
+}
+
+// Beads and trickles on the window pane; each bends the light a little.
+float droplets(vec2 p, float cells, float amount, float seed) {
+  vec2 g = p * cells;
+  g.y += uTime * 0.02 * cells * step(0.85, hash12(vec2(floor(g.x), seed)));
+  vec2 id = floor(g);
+  float h = hash12(id + seed);
+  if (h > amount) return 0.0;
+  vec2 q = fract(g) - 0.5 - 0.25 * vec2(sin(h * 91.0), cos(h * 47.0));
+  float r = 0.07 + 0.13 * fract(h * 17.0);
+  float d = length(q * vec2(1.0, 0.85));
+  return smoothstep(r, r * 0.7, d) * (0.35 + 0.65 * smoothstep(-r, r, -q.y));
+}
+
 // --- precipitation -----------------------------------------------------------
 
 float rainLayer(vec2 p, float columns, float speed, float len, float amount, float seed) {
@@ -211,7 +249,8 @@ void main() {
 
   vec3 haze = skyColor(normalize(vec3(dir.x, 0.035, dir.z)));
   haze = mix(haze, vec3(dot(haze, vec3(0.3, 0.55, 0.15))), 0.12);
-  col = terrain(col, el, az, slope, haze);
+  if (uPhoto > 0.5) col = scenery(col, el, az, haze);
+  else col = terrain(col, el / RELIEF, az, slope / RELIEF, haze);
 
   // Fog also veils the nearest ground when visibility collapses.
   col = mix(col, haze, uHaze * uHaze * 0.45);
@@ -235,6 +274,13 @@ void main() {
               + snowLayer(p, 12.0, 0.75, amount * 0.5, 23.0) * 0.8;
       col = mix(col, drop + 0.12, clamp(s, 0.0, 1.0));
     }
+  }
+
+  if (uGlass > 0.0) {
+    vec2 p = frag / uResolution.y;
+    float bead = droplets(p, 26.0, 0.18 + 0.4 * uGlass, 3.0) + droplets(p, 55.0, 0.2 + 0.5 * uGlass, 11.0) * 0.7;
+    float day = smoothstep(-8.0, 10.0, uSunAlt);
+    col = mix(col, col * 0.7 + mix(vec3(0.16, 0.2, 0.3), vec3(0.55, 0.6, 0.68), day), clamp(bead, 0.0, 1.0) * 0.6);
   }
 
   // Dither away banding in the dark gradients.

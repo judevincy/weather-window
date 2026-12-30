@@ -26,6 +26,9 @@ Built with Claude.
 - Rain, snow, haze, sun shafts and lightning during thunderstorms
 - A 7-day timeline you can scrub or play as a timelapse
 - Wind, rain, thunder and night sounds, all generated in the browser
+- On phones and tablets the view follows the compass, so it turns as you do
+- Optional window frames (cottage, sash, picture window) with raindrops on the glass
+- Optional slow pan
 - City search, five preset places, °C or °F, and a zen mode that hides the controls
 - Starts at your Home Assistant home location
 
@@ -47,6 +50,9 @@ Go to **Settings > Devices & services > Add integration** and choose **Weather W
 | Do this | To |
 |---|---|
 | Drag, swipe or press ← → | Look around |
+| Turn your phone or tablet | Look around with the compass (https only) |
+| **Compass** | Turn compass following on or off |
+| **View** | Choose a window frame or slow pan |
 | Press `H` or **Zen** | Hide or show the controls |
 | Move the bottom slider | Jump to any hour in the next 7 days |
 | ▶ | Play a timelapse |
@@ -82,6 +88,7 @@ A link can open a given place: `/?lat=57.12&lon=-4.71&name=Highlands`.
 | **Weather Window** is missing from Add integration | Restart Home Assistant, then refresh the browser |
 | "Offline: showing a demo sky" | The browser can reach `api.open-meteo.com` |
 | City search does not work | The browser can reach `geocoding-api.open-meteo.com` |
+| Compass does nothing | Open Home Assistant by its `https://` address. Tap the sky or **Compass** once and allow access |
 | No sound | Press **Sound off**. Sound never starts by itself |
 | Slow or choppy | Press **HQ** to switch to **LQ** |
 | Old version still showing after an update | Restart Home Assistant, then refresh the browser |

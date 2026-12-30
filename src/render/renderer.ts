@@ -64,6 +64,11 @@ export class Renderer {
   private skySize = [0, 0];
   private quality: Quality;
   private lost = false;
+  private sceneTexture!: WebGLTexture;
+  private photo: { image: HTMLImageElement; top: number; bottom: number } | null = null;
+  private wanted = '';
+  /** Draw water drops on the window glass when it rains. */
+  glass = false;
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Quality, onStatus: (message: string) => void) {
     this.quality = quality;
@@ -83,6 +88,7 @@ export class Renderer {
     canvas.addEventListener('webglcontextrestored', () => {
       this.init();
       this.lost = false;
+      this.upload();
       onStatus('');
     });
   }
@@ -92,6 +98,32 @@ export class Renderer {
     this.quality = q;
     this.gl.deleteProgram(this.sky.handle);
     this.sky = this.buildSky();
+  }
+
+  /** Switches the foreground: a photo cut-out, or null for the drawn hills. */
+  setScenery(photo: { url: string; top: number; bottom: number } | null): void {
+    this.wanted = photo?.url ?? '';
+    if (!photo) {
+      this.photo = null;
+      return;
+    }
+    const image = new Image();
+    image.onload = () => {
+      if (this.wanted !== photo.url) return; // a newer choice won
+      this.photo = { image, top: photo.top, bottom: photo.bottom };
+      this.upload();
+    };
+    image.onerror = () => console.warn('Scenery failed to load:', photo.url);
+    image.src = photo.url;
+  }
+
+  private upload(): void {
+    if (!this.photo || this.lost) return;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.photo.image);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   private init(): void {
@@ -118,6 +150,9 @@ export class Renderer {
     this.skySize = [0, 0];
     this.sky = this.buildSky();
     this.composite = this.program(compositeSource);
+    this.sceneTexture = this.texture(gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 
   private texture(wrap: number): WebGLTexture {
@@ -188,7 +223,7 @@ export class Renderer {
   view(): { hfov: number; horizon: number; slope: number; top: number } {
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const hfov = Math.min(110, Math.max(55, 62 * aspect));
-    const horizon = 0.24;
+    const horizon = 0.4; // high enough that the scenery feels close
     const top = 72;
     const slope = Math.min(top * 0.9, Math.max(top * 0.45, (hfov * (1 - horizon)) / aspect));
     return { hfov, horizon, slope, top };
@@ -262,6 +297,10 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     this.composite.int('uNoise', 0);
     this.composite.int('uSky', 1);
+    this.composite.int('uScene', 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTexture);
+    gl.activeTexture(gl.TEXTURE0);
 
     const sunOnScreen = toScreen(scene.sun.az, scene.sun.alt);
     // Rays only make sense while the sun is near the view; fade them out off to the sides.
@@ -284,6 +323,10 @@ export class Renderer {
       uRays: scene.rays * Math.max(0, 1 - Math.max(0, offAxis - 0.5) * 2),
       uRain: scene.rain,
       uSnow: scene.snow,
+      uPhoto: this.photo ? 1 : 0,
+      uSceneTop: (this.photo?.top ?? 1) * RAD,
+      uSceneBottom: (this.photo?.bottom ?? 0) * RAD,
+      uGlass: this.glass ? scene.rain : 0,
       uSlant: Math.max(-0.7, Math.min(0.7, ((f.windDir[0] * Math.cos(yaw * RAD) - f.windDir[1] * Math.sin(yaw * RAD)) * f.windSpeed) / 55)),
     });
     gl.drawArrays(gl.TRIANGLES, 0, 3);

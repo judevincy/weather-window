@@ -3,11 +3,13 @@ import { AudioEngine } from './audio/audioEngine';
 import { clearQueryLocation, homeLocation, loadSettings, saveSettings } from './config';
 import { deriveScene, smoothstep, type Scene } from './render/lighting';
 import { Renderer } from './render/renderer';
+import { Compass, hasCompass } from './ui/compass';
 import { byId } from './ui/format';
 import { Panorama } from './ui/panorama';
 import { initScrubber } from './ui/scrubber';
 import { initSearch } from './ui/search';
 import { initTelemetry } from './ui/telemetry';
+import { initView } from './ui/view';
 import { CACHE_TTL, loadForecast } from './weather/cache';
 import { conditionsAt, lerpAngle, liveConditions } from './weather/interpolate';
 import { PRESETS } from './weather/presets';
@@ -186,6 +188,66 @@ window.addEventListener('keydown', (e) => {
   setZen(!ui.hidden);
 });
 
+initView(settings, renderer, panorama);
+
+// --- device compass ----------------------------------------------------------
+
+const compass = new Compass();
+const compassButton = byId<HTMLButtonElement>('compass-toggle');
+
+function stopCompass(): void {
+  compass.stop();
+  panorama.target = null;
+  compassButton.setAttribute('aria-pressed', 'false');
+}
+
+function retryOnTap(): void {
+  let x = 0;
+  canvas.addEventListener('pointerdown', (e) => (x = e.clientX));
+  const tap = (e: PointerEvent): void => {
+    if (Math.abs(e.clientX - x) > 12) return; // that was a drag
+    canvas.removeEventListener('pointerup', tap);
+    if (!compass.active && settings.compass) void startCompass(true);
+  };
+  canvas.addEventListener('pointerup', tap);
+}
+
+async function startCompass(tapped: boolean): Promise<void> {
+  const explain = (message: string): void => {
+    stopCompass();
+    if (!tapped) return; // stay quiet when it was only an automatic attempt
+    setStatus(message);
+    window.setTimeout(() => status.textContent === message && setStatus(''), 6000);
+  };
+  if (!window.isSecureContext) return explain('The compass needs the https:// address of this page.');
+  try {
+    const result = await compass.start();
+    // The first tap on the sky is enough for the browser to grant access.
+    if (result === 'ask-on-tap' && !tapped) return retryOnTap();
+    if (result !== 'on') return explain('Compass access was refused.');
+  } catch {
+    return explain('Tap Compass again and allow access.'); // iOS refuses without a tap
+  }
+  compassButton.setAttribute('aria-pressed', 'true');
+  window.setTimeout(() => {
+    // An automatic attempt keeps listening: a slow sensor may still report.
+    if (tapped && compass.active && compass.heading === null) explain('No compass reading from this device.');
+  }, 3000);
+}
+
+if (hasCompass()) {
+  compassButton.hidden = false;
+  compassButton.addEventListener('click', () => {
+    const on = !compass.active;
+    saveSettings({ compass: on });
+    if (on) void startCompass(true);
+    else stopCompass();
+  });
+  // Dragging takes over for this visit; the preference is unchanged.
+  panorama.onManual = () => compass.active && stopCompass();
+  if (settings.compass) void startCompass(false);
+}
+
 // --- animation ---------------------------------------------------------------
 
 function ease(from: Conditions, to: Conditions, k: number): Conditions {
@@ -222,6 +284,7 @@ function lightning(now: number, thunder: number, yaw: number): number {
 }
 
 let scene: Scene | null = null;
+const pane = byId('window');
 let last = performance.now();
 let uiClock = 0;
 let frameId = 0;
@@ -230,6 +293,7 @@ function frame(stamp: number): void {
   frameId = requestAnimationFrame(frame);
   const dt = Math.min(0.1, (stamp - last) / 1000);
   last = stamp;
+  if (compass.active) panorama.target = compass.heading;
   panorama.update(dt);
   if (!forecast) return;
 
@@ -265,6 +329,8 @@ function frame(stamp: number): void {
   clouds.high[0] = wrap1(clouds.high[0] + drift * 0.5);
 
   const seconds = stamp / 1000;
+  const daylight = (0.3 + 0.7 * smoothstep(-9, 12, scene.sun.alt)).toFixed(2);
+  if (pane.style.getPropertyValue('--daylight') !== daylight) pane.style.setProperty('--daylight', daylight);
   const flash = lightning(seconds, shown.thunder, panorama.yaw);
   renderer.render({
     scene,

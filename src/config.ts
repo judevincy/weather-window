@@ -1,6 +1,9 @@
 import { PRESETS } from './weather/presets';
 import type { Location } from './weather/types';
 
+export const FRAMES = ['none', 'cottage', 'sash', 'modern'] as const;
+export type Frame = (typeof FRAMES)[number];
+
 export interface Settings {
   location: Location;
   unit: 'C' | 'F';
@@ -8,6 +11,14 @@ export interface Settings {
   /** Whether sound was on last visit. Audio still waits for a click (autoplay policy). */
   sound: boolean;
   quality: 'low' | 'high';
+  /** Follow the device compass on phones and tablets. */
+  compass: boolean;
+  scenery: string;
+  frame: Frame;
+  /** Turn the view slowly by itself. */
+  autoPan: boolean;
+  /** Move to the next scenery every few minutes. */
+  cycle: boolean;
 }
 
 const KEY = 'weather-window:settings';
@@ -49,6 +60,11 @@ export function loadSettings(): Settings {
     volume: typeof s.volume === 'number' ? Math.min(1, Math.max(0, s.volume)) : 0.6,
     sound: s.sound === true,
     quality: s.quality === 'low' ? 'low' : 'high',
+    compass: s.compass !== false,
+    scenery: typeof s.scenery === 'string' ? s.scenery : 'hills',
+    frame: FRAMES.includes(s.frame as Frame) ? (s.frame as Frame) : 'none',
+    autoPan: s.autoPan === true,
+    cycle: s.cycle === true,
   };
 }
 
