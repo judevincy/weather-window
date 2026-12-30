@@ -1,57 +1,90 @@
-# Weather Window
+<div align="center">
 
-A self-hosted, live 360° sky and weather panorama. WebGL2 shaders (WebGL1 fallback), Open-Meteo data (no API key), and a soundscape synthesised with Web Audio. The build is plain static files: no backend, no external assets.
+# 🌤️ Weather Window
 
-**Controls:** drag/swipe or ← → to look around · `H` zen mode · bottom bar scrubs the 7-day forecast.
+[<img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=Judev&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" width="220">](https://buymeacoffee.com/judev)
 
-**Link to a place:** `/?lat=57.12&lon=-4.71&name=Highlands` (overrides the saved place until you pick another).
+**A live window onto the sky, anywhere in the world.**<br>
+A 360° sky and weather panorama with its own soundscape, in your Home Assistant sidebar. No accounts or API keys.
 
-## Home Assistant
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-integration-41BDF5?logo=homeassistant&logoColor=white)
+![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-Adds **Weather Window** to the sidebar, served by Home Assistant itself. It starts at your home location (and keeps it as the first preset). No Node, Docker or extra port is needed.
+[Features](#features) · [Install](#install) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
 
-**Marketplace (HACS)**
+<img src="docs/screenshot.jpg" alt="Weather Window showing an evening sky over hills in the Scottish Highlands" width="760">
 
-1. Marketplace → ⋮ → Custom repositories → add `https://github.com/judevincy/weather-window`, type **Integration**.
-2. Download **Weather Window** and restart Home Assistant.
-3. Settings → Devices & services → Add integration → **Weather Window**.
+Built with Claude.
 
-**By hand:** copy `custom_components/weather_window` to `/config/custom_components/`, restart, then do step 3.
+</div>
 
-After changing the web app, run `npm run build:ha`, raise `version` in `manifest.json` (it busts the browser cache) and publish a release.
+## Features
+- Sky colour from the real sun position: night, twilight, golden hour, midday, overcast and storm
+- Sun, moon with its current phase, stars and a faint Milky Way
+- Three cloud layers (low, mid, high) driven by the forecast, drifting with the wind
+- Rain, snow, haze, sun shafts and lightning during thunderstorms
+- A 7-day timeline you can scrub or play as a timelapse
+- Wind, rain, thunder and night sounds, all generated in the browser
+- City search, five preset places, °C or °F, and a zen mode that hides the controls
+- Starts at your Home Assistant home location
 
-## Develop
+## Install
 
-Needs Node 22.12+.
+Needs Home Assistant 2026.12 or newer.
+
+### 1. Download it
+- **Marketplace / HACS (recommended):** open the **⋮** menu, choose **Custom repositories**, add `https://github.com/judevincy/weather-window` with type **Integration**, then download **Weather Window**.
+- **By hand:** choose **Code > Download ZIP** and copy `custom_components/weather_window` into `/config/custom_components/`.
+
+### 2. Restart Home Assistant
+
+### 3. Add the integration
+Go to **Settings > Devices & services > Add integration** and choose **Weather Window**. It appears in the sidebar.
+
+## Controls
+
+| Do this | To |
+|---|---|
+| Drag, swipe or press ← → | Look around |
+| Press `H` or **Zen** | Hide or show the controls |
+| Move the bottom slider | Jump to any hour in the next 7 days |
+| ▶ | Play a timelapse |
+| **Now** | Go back to live |
+| **Sound off** | Turn sound on |
+| **HQ / LQ** | Change picture quality |
+
+## Run it without Home Assistant
+
+The app is plain static files with no backend. Needs Node 22.12+ to build.
 
 ```bash
 npm ci
 npm run dev          # http://localhost:5173
-npm run build        # type-check, then static output in dist/
+npm run build        # static output in dist/
 ```
 
-## Deploy natively (Debian 13 + nginx)
-
-Debian 13's packaged Node is older than Vite needs, so build elsewhere (or with Node 22.12+) and copy `dist/`.
-
-```bash
-sudo apt install nginx
-sudo mkdir -p /var/www/weather-window
-sudo cp -r dist/. /var/www/weather-window/
-sudo cp nginx.conf.example /etc/nginx/sites-available/weather-window
-sudo ln -s /etc/nginx/sites-available/weather-window /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-It listens on **8090**.
-
-## Deploy with Docker Compose
+**Docker Compose** (port 8090):
 
 ```bash
 docker compose up -d --build
 # other port, local only:
 WEATHER_WINDOW_BIND=127.0.0.1 WEATHER_WINDOW_PORT=9000 docker compose up -d --build
 ```
+
+**Nginx:** copy `dist/` to `/var/www/weather-window/` and use `nginx.conf.example` as the site config.
+
+A link can open a given place: `/?lat=57.12&lon=-4.71&name=Highlands`.
+
+## Troubleshooting
+| Problem | Check |
+|---|---|
+| **Weather Window** is missing from Add integration | Restart Home Assistant, then refresh the browser |
+| "Offline: showing a demo sky" | The browser can reach `api.open-meteo.com` |
+| City search does not work | The browser can reach `geocoding-api.open-meteo.com` |
+| No sound | Press **Sound off**. Sound never starts by itself |
+| Slow or choppy | Press **HQ** to switch to **LQ** |
+| Old version still showing after an update | Restart Home Assistant, then refresh the browser |
 
 ## Tuning
 
@@ -65,17 +98,14 @@ WEATHER_WINDOW_BIND=127.0.0.1 WEATHER_WINDOW_PORT=9000 docker compose up -d --bu
 | `overcast`, `haze`, `rays` | `src/render/lighting.ts` | How weather maps to greyness, fog and sun shafts. |
 | `TAU_R`, `TAU_M` | `src/shaders/common.glsl` (and `sunColor` in `lighting.ts`) | Sky and sunset colour. |
 
+After changing the web app, run `npm run build:ha`, raise `version` in `manifest.json` and publish a release.
+
 ## Notes
+- Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 hours old) is used, then a demo sky.
+- The view reaches about 72° above the horizon, so a sun or moon almost overhead is out of frame.
+- Your home location is passed to the panel in the address fragment. Forecast requests for it go from your browser to Open-Meteo.
+- Data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use). Check its terms.
+- Code: `src/shaders/` graphics, `src/astro/` sun and moon, `src/weather/` forecast, `src/audio/` sound, `src/ui/` controls.
 
-- Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 h old) is used, then a synthetic demo sky.
-- Sound starts off on every visit (browser autoplay rules); volume and the last choice are remembered.
-- The view covers elevations from just below the horizon to about 72°, so a near-overhead sun or moon is above the frame.
-- Open-Meteo's free API is for non-commercial use. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
-
-## Layout
-
-`src/shaders/` GLSL · `src/render/` renderer and weather→light mapping · `src/astro/` sun and moon · `src/weather/` client, cache, interpolation · `src/audio/` sound engine · `src/ui/` controls · `src/main.ts` wiring.
-
-## Licence
-
-MIT, see `LICENSE`. Weather data is Open-Meteo's and keeps its own terms.
+## Support
+Weather Window is free. If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/judev).

@@ -3,3 +3,4 @@ dist
 custom_components
 .git
 *.md
+docs
