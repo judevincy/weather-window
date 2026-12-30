@@ -134,4 +134,5 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 
 ## Support
 Questions and ideas: [Home Assistant forum topic](https://community.home-assistant.io/t/weather-window-a-live-360-sky-for-your-sidebar-with-a-camera-view-on-your-phone/1041673). Bugs: [GitHub issues](https://github.com/judevincy/weather-window/issues).
+
 Weather Window is free. If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/judev).
