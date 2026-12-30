@@ -1,4 +1,4 @@
-<div align="center">
+<div align="center"><center>
 
 # 🌤️ Weather Window
 
@@ -17,7 +17,7 @@ A 360° sky and weather panorama with its own soundscape, in your Home Assistant
 
 Built with Claude.
 
-</div>
+</center></div>
 
 ## Features
 - Sky colour from the real sun position: night, twilight, golden hour, midday, overcast and storm
@@ -31,13 +31,13 @@ Built with Claude.
 - Optional window frames (cottage, sash, picture window) with raindrops on the glass
 - Six real 360° landscapes (Alps, forest, lake, beach, city, snow) or drawn hills, with the live sky behind them
 - Optional slow pan and automatic scenery change
-- City search, five preset places, °C or °F, and a zen mode that hides the controls
+- City search, your own list of saved places, °C or °F, and a zen mode that hides the controls
 - Starts at your Home Assistant home location
 
-<div align="center">
+<div align="center"><center>
 <img src="docs/camera.jpg" alt="Camera view with the sun's path and hour marks drawn over a real cloudy sky" width="560"><br>
 <em>Camera view on a phone</em>
-</div>
+</center></div>
 
 ## Install
 
@@ -60,6 +60,7 @@ Go to **Settings > Devices & services > Add integration** and choose **Weather W
 | Turn your phone or tablet | Look around with the compass (https only) |
 | **Compass** | Turn compass following on or off |
 | **Camera** | Phones and tablets: see the sky over your real surroundings. Tap **Line up**, then tap the real sun or moon on the screen (do not look straight at the sun). You can also drag to line it up and pinch to resize. Move the timeline to look ahead; a dashed ring marks the sun now |
+| Search, then **Save** | Keep a place in your list. **Remove** takes it out again |
 | **View** | Choose the scenery, window frame, slow pan or scene change |
 | Press `H` or **Zen** | Hide or show the controls |
 | Move the bottom slider | Jump to any hour in the next 7 days |
@@ -121,6 +122,7 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 
 ## Notes
 - Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 hours old) is used, then a demo sky.
+- Saved places are kept in the browser, so each phone or computer has its own list. Your Home Assistant home is always in it.
 - The view reaches about 72° above the horizon, so a sun or moon almost overhead is out of frame.
 - Your home location is passed to the panel in the address fragment. Forecast requests for it go from your browser to Open-Meteo.
 - In the camera view the gyroscope moves the picture and the compass only corrects it slowly. Once you line it up, the compass is ignored until you tap **Reset** or close the camera.

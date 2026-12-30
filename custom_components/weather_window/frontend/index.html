@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0b1024" />
     <title>Weather Window</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141b3a'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23ffc37a'/%3E%3Cpath d='M0 22q8-6 16-1t16-2v13H0z' fill='%23070a16'/%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-Cj6s1VH1.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DGY8sReQ.css">
+    <script type="module" crossorigin src="./assets/index-D7RguQ0h.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BXVB14QH.css">
   </head>
   <body>
     <canvas id="sky" tabindex="0" aria-label="360 degree sky panorama. Drag or use the arrow keys to look around."></canvas>
@@ -23,7 +23,10 @@
           <input id="search" type="search" placeholder="Search city" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-label="Search city" />
           <ul id="results" class="glass" role="listbox" hidden></ul>
         </div>
-        <select id="preset" class="glass" aria-label="Preset places"></select>
+        <div class="places glass">
+          <select id="places" aria-label="Your places"></select>
+          <button id="save-place" type="button" hidden></button>
+        </div>
         <output id="heading" class="glass heading" aria-label="View heading"></output>
         <div class="buttons glass">
           <button id="sound" type="button" aria-pressed="false">Sound off</button>

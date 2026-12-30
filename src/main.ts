@@ -1,6 +1,6 @@
 import './ui/styles.css';
 import { AudioEngine } from './audio/audioEngine';
-import { clearQueryLocation, homeLocation, loadSettings, saveSettings } from './config';
+import { NOWHERE, clearQueryLocation, homeLocation, loadSettings, samePlace, saveSettings } from './config';
 import { deriveScene, smoothstep, type Scene } from './render/lighting';
 import { Renderer } from './render/renderer';
 import { CameraView } from './ui/camera';
@@ -12,8 +12,8 @@ import { initSearch } from './ui/search';
 import { initTelemetry } from './ui/telemetry';
 import { initView } from './ui/view';
 import { CACHE_TTL, loadForecast } from './weather/cache';
+import { demoForecast } from './weather/demo';
 import { conditionsAt, lerpAngle, liveConditions } from './weather/interpolate';
-import { PRESETS } from './weather/presets';
 import { FIELDS, type Conditions, type Forecast, type Location, type Source } from './weather/types';
 
 const HOUR = 3_600_000;
@@ -66,6 +66,12 @@ const telemetry = initTelemetry();
 
 async function load(): Promise<void> {
   const mine = ++generation;
+  if (settings.location === NOWHERE) {
+    forecast = demoForecast(NOWHERE);
+    nextLoad = Infinity;
+    scrubber.setForecast(forecast);
+    return setStatus('Search for your city to begin. This is a demo sky.');
+  }
   const result = await loadForecast(settings.location);
   if (mine !== generation) return; // a newer location won the race
   forecast = result.forecast;
@@ -87,7 +93,7 @@ function selectLocation(loc: Location): void {
   settings.location = loc;
   saveSettings({ location: loc });
   clearQueryLocation();
-  syncPreset();
+  syncPlaces();
   setStatus(`Loading ${loc.name}…`);
   void load();
 }
@@ -125,20 +131,38 @@ const scrubber = initScrubber({
 
 initSearch(selectLocation);
 
-const preset = byId<HTMLSelectElement>('preset');
+const placeList = byId<HTMLSelectElement>('places');
+const savePlace = byId<HTMLButtonElement>('save-place');
 const home = homeLocation();
-const places = home ? [home, ...PRESETS] : PRESETS;
-preset.append(new Option('Places…', ''), ...places.map((p, i) => new Option(p.name, String(i))));
-function syncPreset(): void {
-  const i = places.findIndex((p) => p.lat === settings.location.lat && p.lon === settings.location.lon);
-  preset.value = i < 0 ? '' : String(i);
+
+/** Lists home, the saved places and, if it is neither, the place on show. */
+function syncPlaces(): void {
+  const here = settings.location;
+  const kept = home ? [home, ...settings.places.filter((p) => !samePlace(p, home))] : settings.places;
+  const known = kept.findIndex((p) => samePlace(p, here));
+  placeList.replaceChildren(...kept.map((p, i) => new Option(p.name, String(i))));
+  if (known < 0) placeList.prepend(new Option(here.name, ''));
+  placeList.value = known < 0 ? '' : String(known);
+  placeList.onchange = () => {
+    const p = kept[Number(placeList.value)];
+    if (placeList.value && p) selectLocation(p);
+    placeList.blur();
+  };
+  const saved = known >= 0;
+  savePlace.hidden = here === NOWHERE || (!!home && samePlace(home, here));
+  savePlace.textContent = saved ? 'Remove' : 'Save';
+  savePlace.setAttribute('aria-label', `${saved ? 'Remove' : 'Save'} ${here.name}`);
 }
-preset.addEventListener('change', () => {
-  const p = places[Number(preset.value)];
-  if (preset.value && p) selectLocation(p);
-  preset.blur();
+savePlace.addEventListener('click', () => {
+  const here = settings.location;
+  const others = settings.places.filter((p) => !samePlace(p, here));
+  const removing = others.length < settings.places.length;
+  settings.places = removing ? others : [...others, here];
+  saveSettings({ places: settings.places });
+  syncPlaces();
+  notify(removing ? `${here.name} removed from your places.` : `${here.name} saved to your places.`);
 });
-syncPreset();
+syncPlaces();
 
 const soundButton = byId<HTMLButtonElement>('sound');
 const volume = byId<HTMLInputElement>('volume');

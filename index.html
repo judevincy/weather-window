@@ -21,7 +21,10 @@
           <input id="search" type="search" placeholder="Search city" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-label="Search city" />
           <ul id="results" class="glass" role="listbox" hidden></ul>
         </div>
-        <select id="preset" class="glass" aria-label="Preset places"></select>
+        <div class="places glass">
+          <select id="places" aria-label="Your places"></select>
+          <button id="save-place" type="button" hidden></button>
+        </div>
         <output id="heading" class="glass heading" aria-label="View heading"></output>
         <div class="buttons glass">
           <button id="sound" type="button" aria-pressed="false">Sound off</button>

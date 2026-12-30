@@ -1,4 +1,3 @@
-import { PRESETS } from './weather/presets';
 import type { Location } from './weather/types';
 
 export const FRAMES = ['none', 'cottage', 'sash', 'modern'] as const;
@@ -6,6 +5,8 @@ export type Frame = (typeof FRAMES)[number];
 
 export interface Settings {
   location: Location;
+  /** Places the user chose to keep, in the order they were saved. */
+  places: Location[];
   unit: 'C' | 'F';
   volume: number;
   /** Whether sound was on last visit. Audio still waits for a click (autoplay policy). */
@@ -25,6 +26,11 @@ export interface Settings {
 
 const KEY = 'weather-window:settings';
 
+/** Shown until a place is chosen, when no Home Assistant home is known. */
+export const NOWHERE: Location = { lat: 51.48, lon: 0, name: 'Demo sky' };
+
+export const samePlace = (a: Location, b: Location): boolean => Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001;
+
 const validLocation = (l: Partial<Location> | undefined): l is Location =>
   !!l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && Math.abs(l.lat!) <= 90 && Math.abs(l.lon!) <= 180 && typeof l.name === 'string';
 
@@ -42,7 +48,7 @@ const fromQuery = (): Location | undefined => parse(new URLSearchParams(location
 
 /**
  * `#home_lat=&home_lon=&home_name=` — set by the Home Assistant panel. It is the
- * starting place until the user picks another, and appears first in the presets.
+ * starting place until the user picks another, and appears first in the list of places.
  */
 export const homeLocation = (): Location | undefined => parse(new URLSearchParams(location.hash.slice(1)), 'home_');
 
@@ -57,7 +63,8 @@ function stored(): Partial<Settings> {
 export function loadSettings(): Settings {
   const s = stored();
   return {
-    location: fromQuery() ?? (validLocation(s.location) ? s.location : (homeLocation() ?? PRESETS[0]!)),
+    location: fromQuery() ?? (validLocation(s.location) ? s.location : (homeLocation() ?? NOWHERE)),
+    places: Array.isArray(s.places) ? s.places.filter(validLocation) : [],
     unit: s.unit === 'F' ? 'F' : 'C',
     volume: typeof s.volume === 'number' ? Math.min(1, Math.max(0, s.volume)) : 0.6,
     sound: s.sound === true,
