@@ -379,7 +379,7 @@ function frame(stamp: number): void {
   // Drift accumulates, so a change of wind bends the motion without teleporting the clouds.
   const to = ((shown.wind_direction_10m + 180) * Math.PI) / 180;
   const windDir: [number, number] = [Math.sin(to), Math.cos(to)];
-  const drift = dt * (2 + shown.wind_speed_10m) * (playing ? 1 + playSpeed : 1) * 0.00006;
+  const drift = dt * (2 + shown.wind_speed_10m) * (playing ? 1 + playSpeed : 1) * 0.00002;
   for (const [layer, rate] of [[clouds.low, 1], [clouds.mid, 1.5]] as const) {
     layer[0] = wrap1(layer[0] + windDir[0] * drift * rate);
     layer[1] = wrap1(layer[1] + windDir[1] * drift * rate);

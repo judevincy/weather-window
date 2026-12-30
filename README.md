@@ -107,7 +107,7 @@ A link can open a given place: `/?lat=57.12&lon=-4.71&name=Highlands`.
 | `mix(0.73, 0.22, uCover.x)` (also `.y`, `.z`) | `src/shaders/sky.frag` | Noise threshold at 0 % → 100 % cover. Lower numbers mean denser clouds. |
 | `0.13` / `0.17` / `0.30` after `th` | same | Edge softness of low / mid / high cloud. |
 | `2.1`, `3.4`, `2.6` in `plane(dir, …) * n` | same | Cloud size (bigger number, smaller clouds). |
-| `0.00006` in `drift` | `src/main.ts` | Cloud speed per km/h of wind. |
+| `0.00002` in `drift` | `src/main.ts` | Cloud speed per km/h of wind. |
 | `overcast`, `haze`, `rays` | `src/render/lighting.ts` | How weather maps to greyness, fog and sun shafts. |
 | `TAU_R`, `TAU_M` | `src/shaders/common.glsl` (and `sunColor` in `lighting.ts`) | Sky and sunset colour. |
 
