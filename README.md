@@ -11,7 +11,7 @@ A 360° sky and weather panorama with its own soundscape, in your Home Assistant
 ![API keys](https://img.shields.io/badge/API%20keys-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-[Features](#features) · [Install](#install) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support)
+[Features](#features) · [Install](#install) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Notes](#notes) · [Support](#support) · [Forum](https://community.home-assistant.io/t/weather-window-a-live-360-sky-for-your-sidebar-with-a-camera-view-on-your-phone/1041673)
 
 <img src="docs/timelapse.gif" alt="A forecast day played as a timelapse: morning drizzle, sunshine, then dusk" width="720">
 
@@ -133,4 +133,5 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 - Code: `src/shaders/` graphics, `src/astro/` sun and moon, `src/weather/` forecast, `src/audio/` sound, `src/ui/` controls.
 
 ## Support
+Questions and ideas: [Home Assistant forum topic](https://community.home-assistant.io/t/weather-window-a-live-360-sky-for-your-sidebar-with-a-camera-view-on-your-phone/1041673). Bugs: [GitHub issues](https://github.com/judevincy/weather-window/issues).
 Weather Window is free. If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/judev).
