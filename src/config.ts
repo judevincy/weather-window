@@ -7,6 +7,8 @@ export interface Settings {
   location: Location;
   /** Places the user chose to keep, in the order they were saved. */
   places: Location[];
+  /** Home Assistant user the places are synced with, if any. */
+  placesUser: string | null;
   unit: 'C' | 'F';
   volume: number;
   /** Whether sound was on last visit. Audio still waits for a click (autoplay policy). */
@@ -31,7 +33,7 @@ export const NOWHERE: Location = { lat: 51.48, lon: 0, name: 'Demo sky' };
 
 export const samePlace = (a: Location, b: Location): boolean => Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001;
 
-const validLocation = (l: Partial<Location> | undefined): l is Location =>
+export const validLocation = (l: Partial<Location> | null | undefined): l is Location =>
   !!l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && Math.abs(l.lat!) <= 90 && Math.abs(l.lon!) <= 180 && typeof l.name === 'string';
 
 function parse(q: URLSearchParams, prefix = ''): Location | undefined {
@@ -65,6 +67,7 @@ export function loadSettings(): Settings {
   return {
     location: fromQuery() ?? (validLocation(s.location) ? s.location : (homeLocation() ?? NOWHERE)),
     places: Array.isArray(s.places) ? s.places.filter(validLocation) : [],
+    placesUser: typeof s.placesUser === 'string' ? s.placesUser : null,
     unit: s.unit === 'F' ? 'F' : 'C',
     volume: typeof s.volume === 'number' ? Math.min(1, Math.max(0, s.volume)) : 0.6,
     sound: s.sound === true,

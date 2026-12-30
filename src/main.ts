@@ -5,6 +5,7 @@ import { deriveScene, smoothstep, type Scene } from './render/lighting';
 import { Renderer } from './render/renderer';
 import { CameraView } from './ui/camera';
 import { Compass, hasCompass } from './ui/compass';
+import { PlaceSync } from './sync';
 import { byId } from './ui/format';
 import { Panorama } from './ui/panorama';
 import { initScrubber } from './ui/scrubber';
@@ -93,7 +94,7 @@ function selectLocation(loc: Location): void {
   settings.location = loc;
   saveSettings({ location: loc });
   clearQueryLocation();
-  syncPlaces();
+  listPlaces();
   setStatus(`Loading ${loc.name}…`);
   void load();
 }
@@ -136,7 +137,7 @@ const savePlace = byId<HTMLButtonElement>('save-place');
 const home = homeLocation();
 
 /** Lists home, the saved places and, if it is neither, the place on show. */
-function syncPlaces(): void {
+function listPlaces(): void {
   const here = settings.location;
   const kept = home ? [home, ...settings.places.filter((p) => !samePlace(p, home))] : settings.places;
   const known = kept.findIndex((p) => samePlace(p, here));
@@ -153,16 +154,23 @@ function syncPlaces(): void {
   savePlace.textContent = saved ? 'Remove' : 'Save';
   savePlace.setAttribute('aria-label', `${saved ? 'Remove' : 'Save'} ${here.name}`);
 }
+const placeSync = new PlaceSync({ places: settings.places, user: settings.placesUser }, (places, placesUser) => {
+  settings.places = places;
+  saveSettings({ places, placesUser });
+  listPlaces();
+});
 savePlace.addEventListener('click', () => {
   const here = settings.location;
   const others = settings.places.filter((p) => !samePlace(p, here));
   const removing = others.length < settings.places.length;
   settings.places = removing ? others : [...others, here];
   saveSettings({ places: settings.places });
-  syncPlaces();
+  placeSync.push(settings.places);
+  listPlaces();
   notify(removing ? `${here.name} removed from your places.` : `${here.name} saved to your places.`);
 });
-syncPlaces();
+listPlaces();
+void placeSync.start();
 
 const soundButton = byId<HTMLButtonElement>('sound');
 const volume = byId<HTMLInputElement>('volume');

@@ -31,7 +31,7 @@ Built with Claude.
 - Optional window frames (cottage, sash, picture window) with raindrops on the glass
 - Six real 360° landscapes (Alps, forest, lake, beach, city, snow) or drawn hills, with the live sky behind them
 - Optional slow pan and automatic scenery change
-- City search, your own list of saved places, °C or °F, and a zen mode that hides the controls
+- City search, your own list of saved places on all your devices, °C or °F, and a zen mode that hides the controls
 - Starts at your Home Assistant home location
 
 <div align="center"><center>
@@ -122,7 +122,7 @@ After changing the web app, run `npm run build:ha`, raise `version` in `manifest
 
 ## Notes
 - Forecasts are cached per place for 15 minutes. Offline, the last saved forecast (up to 24 hours old) is used, then a demo sky.
-- Saved places are kept in the browser, so each phone or computer has its own list. Your Home Assistant home is always in it.
+- Saved places are kept with your Home Assistant login, so every device you sign in on shows the same list. Other users have their own. Your Home Assistant home is always in it. Without Home Assistant, places stay in the browser.
 - The view reaches about 72° above the horizon, so a sun or moon almost overhead is out of frame.
 - Your home location is passed to the panel in the address fragment. Forecast requests for it go from your browser to Open-Meteo.
 - In the camera view the gyroscope moves the picture and the compass only corrects it slowly. Once you line it up, the compass is ignored until you tap **Reset** or close the camera.
