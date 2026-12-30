@@ -1,0 +1,5 @@
+node_modules
+dist
+custom_components
+.git
+*.md

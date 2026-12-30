@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Weather Window",
+        "description": "Adds a live sky and weather panorama to the sidebar, starting at your home location."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Weather Window is already set up."
+    }
+  }
+}

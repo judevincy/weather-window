@@ -1,0 +1,307 @@
+import './ui/styles.css';
+import { AudioEngine } from './audio/audioEngine';
+import { clearQueryLocation, homeLocation, loadSettings, saveSettings } from './config';
+import { deriveScene, smoothstep, type Scene } from './render/lighting';
+import { Renderer } from './render/renderer';
+import { byId } from './ui/format';
+import { Panorama } from './ui/panorama';
+import { initScrubber } from './ui/scrubber';
+import { initSearch } from './ui/search';
+import { initTelemetry } from './ui/telemetry';
+import { CACHE_TTL, loadForecast } from './weather/cache';
+import { conditionsAt, lerpAngle, liveConditions } from './weather/interpolate';
+import { PRESETS } from './weather/presets';
+import { FIELDS, type Conditions, type Forecast, type Location, type Source } from './weather/types';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const RETRY_OFFLINE = 60_000;
+
+const settings = loadSettings();
+const canvas = byId<HTMLCanvasElement>('sky');
+const audio = new AudioEngine(settings.volume);
+
+let forecast: Forecast | null = null;
+let source: Source = 'live';
+let generation = 0;
+let loadedAt = 0;
+let live = true;
+let manualTime = Date.now();
+let playing = false;
+let playSpeed = 1;
+
+// What is on screen, eased towards the target so nothing snaps.
+let shown: Conditions | null = null;
+let timeOffset = 0;
+let previousTime = Date.now();
+
+// --- status ------------------------------------------------------------------
+
+const status = byId('status');
+function setStatus(message: string): void {
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+let renderer: Renderer;
+try {
+  renderer = new Renderer(canvas, settings.quality, setStatus);
+} catch (err) {
+  setStatus(`Cannot start the sky: ${(err as Error).message}`);
+  throw err;
+}
+const panorama = new Panorama(canvas, () => renderer.view().hfov);
+const telemetry = initTelemetry();
+
+// --- data --------------------------------------------------------------------
+
+async function load(): Promise<void> {
+  const mine = ++generation;
+  const result = await loadForecast(settings.location);
+  if (mine !== generation) return; // a newer location won the race
+  forecast = result.forecast;
+  source = result.source;
+  // Age cached data from when it was fetched, so it still refreshes on time.
+  loadedAt = source === 'live' || source === 'cache' ? forecast.fetchedAt : Date.now();
+  scrubber.setForecast(forecast);
+  setStatus(
+    source === 'demo' ? 'Offline: showing a demo sky. Retrying automatically.'
+    : source === 'stale' ? 'Offline: showing the last saved forecast.'
+    : '',
+  );
+}
+
+function selectLocation(loc: Location): void {
+  settings.location = loc;
+  saveSettings({ location: loc });
+  clearQueryLocation();
+  syncPreset();
+  setStatus(`Loading ${loc.name}…`);
+  void load();
+}
+
+function refreshIfDue(): void {
+  const age = Date.now() - loadedAt;
+  const due = source === 'demo' || source === 'stale' ? RETRY_OFFLINE : CACHE_TTL;
+  if (forecast && age > due) {
+    loadedAt = Date.now();
+    void load();
+  }
+}
+
+// --- controls ----------------------------------------------------------------
+
+const scrubber = initScrubber({
+  onScrub(time) {
+    live = false;
+    playing = false;
+    manualTime = time;
+    timeOffset = 0;
+    previousTime = time;
+  },
+  onNow() {
+    live = true;
+    playing = false;
+  },
+  onPlayToggle() {
+    playing = !playing;
+    if (playing && live) {
+      manualTime = Date.now();
+      live = false;
+    }
+  },
+  onSpeed: (s) => (playSpeed = s),
+});
+
+initSearch(selectLocation);
+
+const preset = byId<HTMLSelectElement>('preset');
+const home = homeLocation();
+const places = home ? [home, ...PRESETS] : PRESETS;
+preset.append(new Option('Places…', ''), ...places.map((p, i) => new Option(p.name, String(i))));
+function syncPreset(): void {
+  const i = places.findIndex((p) => p.lat === settings.location.lat && p.lon === settings.location.lon);
+  preset.value = i < 0 ? '' : String(i);
+}
+preset.addEventListener('change', () => {
+  const p = places[Number(preset.value)];
+  if (preset.value && p) selectLocation(p);
+  preset.blur();
+});
+syncPreset();
+
+const soundButton = byId<HTMLButtonElement>('sound');
+const volume = byId<HTMLInputElement>('volume');
+volume.value = String(settings.volume);
+if (settings.sound) soundButton.textContent = 'Resume sound';
+soundButton.addEventListener('click', async () => {
+  const on = !audio.enabled;
+  soundButton.setAttribute('aria-pressed', String(on));
+  soundButton.textContent = on ? 'Sound on' : 'Sound off';
+  saveSettings({ sound: on });
+  if (on) {
+    try {
+      await audio.enable();
+    } catch (err) {
+      console.warn('Audio unavailable:', err);
+      soundButton.textContent = 'No audio';
+    }
+  } else audio.disable();
+});
+volume.addEventListener('input', () => {
+  audio.setVolume(Number(volume.value));
+  saveSettings({ volume: Number(volume.value) });
+});
+
+const unitButton = byId<HTMLButtonElement>('unit');
+unitButton.textContent = `°${settings.unit}`;
+unitButton.addEventListener('click', () => {
+  settings.unit = settings.unit === 'C' ? 'F' : 'C';
+  unitButton.textContent = `°${settings.unit}`;
+  saveSettings({ unit: settings.unit });
+});
+
+const qualityButton = byId<HTMLButtonElement>('quality');
+const qualityLabel = (): string => (settings.quality === 'high' ? 'HQ' : 'LQ');
+qualityButton.textContent = qualityLabel();
+qualityButton.addEventListener('click', () => {
+  settings.quality = settings.quality === 'high' ? 'low' : 'high';
+  renderer.setQuality(settings.quality);
+  qualityButton.textContent = qualityLabel();
+  saveSettings({ quality: settings.quality });
+});
+
+const ui = byId('ui');
+const reveal = byId<HTMLButtonElement>('reveal');
+function setZen(on: boolean): void {
+  ui.hidden = on;
+  reveal.hidden = !on;
+  if (on) (document.activeElement as HTMLElement | null)?.blur();
+}
+byId('zen').addEventListener('click', () => setZen(true));
+reveal.addEventListener('click', () => setZen(false));
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'h' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target instanceof HTMLInputElement && e.target.type === 'search') return;
+  setZen(!ui.hidden);
+});
+
+// --- animation ---------------------------------------------------------------
+
+function ease(from: Conditions, to: Conditions, k: number): Conditions {
+  const out = { ...to };
+  for (const f of FIELDS) out[f] = from[f] + (to[f] - from[f]) * k;
+  out.wind_direction_10m = lerpAngle(from.wind_direction_10m, to.wind_direction_10m, k);
+  out.weather_code = to.weather_code;
+  out.is_day = to.is_day;
+  out.thunder = from.thunder + (to.thunder - from.thunder) * k;
+  return out;
+}
+
+const clouds = { low: [0.13, 0.4] as [number, number], mid: [0.57, 0.2] as [number, number], high: [0.3, 0] as [number, number] };
+const wrap1 = (v: number): number => ((v % 1) + 1) % 1;
+let flashStart = -10;
+let flashAz = 0;
+let flashStrength = 0;
+let nextStrike = 0;
+
+function lightning(now: number, thunder: number, yaw: number): number {
+  if (thunder > 0.5 && now > nextStrike) {
+    if (nextStrike > 0) {
+      flashStart = now;
+      flashAz = yaw + (Math.random() - 0.5) * 140;
+      flashStrength = 0.45 + Math.random() * 0.55;
+      audio.thunder(0.5 + Math.random() * 2, flashStrength);
+    }
+    nextStrike = now + 6 + Math.random() * 20;
+  } else if (thunder <= 0.5) nextStrike = 0;
+  const t = now - flashStart;
+  if (t > 0.9) return 0;
+  // A double pulse, like a real return stroke.
+  return flashStrength * (Math.exp(-t * 14) + 0.7 * Math.exp(-Math.pow((t - 0.22) * 16, 2)));
+}
+
+let scene: Scene | null = null;
+let last = performance.now();
+let uiClock = 0;
+let frameId = 0;
+
+function frame(stamp: number): void {
+  frameId = requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (stamp - last) / 1000);
+  last = stamp;
+  panorama.update(dt);
+  if (!forecast) return;
+
+  const now = Date.now();
+  const first = forecast.times[0]!;
+  const end = forecast.times[forecast.times.length - 1]!;
+  if (playing) {
+    manualTime += dt * playSpeed * HOUR;
+    if (manualTime >= end) manualTime = first;
+  }
+  const time = live ? now : manualTime;
+  const target = live ? liveConditions(forecast, now) : conditionsAt(forecast, time);
+
+  // After a jump (Now, loop, new place) sweep at most half a day instead of snapping.
+  if (Math.abs(time - previousTime) > 2 * HOUR) {
+    const gap = previousTime + timeOffset - time;
+    timeOffset = ((((gap + DAY / 2) % DAY) + DAY) % DAY) - DAY / 2;
+  }
+  previousTime = time;
+  timeOffset *= Math.exp(-dt * 3);
+
+  shown = shown ? ease(shown, target, 1 - Math.exp(-dt * 3.5)) : target;
+  scene = deriveScene({ ...shown, time: time + timeOffset }, settings.location);
+
+  // Drift accumulates, so a change of wind bends the motion without teleporting the clouds.
+  const to = ((shown.wind_direction_10m + 180) * Math.PI) / 180;
+  const windDir: [number, number] = [Math.sin(to), Math.cos(to)];
+  const drift = dt * (2 + shown.wind_speed_10m) * (playing ? 1 + playSpeed : 1) * 0.00006;
+  for (const [layer, rate] of [[clouds.low, 1], [clouds.mid, 1.5]] as const) {
+    layer[0] = wrap1(layer[0] + windDir[0] * drift * rate);
+    layer[1] = wrap1(layer[1] + windDir[1] * drift * rate);
+  }
+  clouds.high[0] = wrap1(clouds.high[0] + drift * 0.5);
+
+  const seconds = stamp / 1000;
+  const flash = lightning(seconds, shown.thunder, panorama.yaw);
+  renderer.render({
+    scene,
+    yaw: panorama.yaw,
+    time: seconds,
+    cloudOffsets: clouds,
+    windDir,
+    windSpeed: shown.wind_speed_10m,
+    flash,
+    flashAz,
+  });
+
+  uiClock += dt;
+  if (uiClock > 0.1) {
+    uiClock = 0;
+    telemetry.show(target, settings.location, settings.unit);
+    scrubber.show(time, live, playing);
+    const calm = 1 - smoothstep(8, 25, shown.wind_speed_10m);
+    audio.update({
+      windKmh: shown.wind_speed_10m,
+      rain: scene.rain,
+      night: (1 - smoothstep(-10, -2, scene.sun.alt)) * calm * (1 - scene.overcast) * (scene.rain > 0 ? 0 : 1),
+    });
+    refreshIfDue();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  cancelAnimationFrame(frameId);
+  if (!document.hidden) {
+    last = performance.now();
+    refreshIfDue();
+    frameId = requestAnimationFrame(frame);
+  }
+});
+window.addEventListener('online', () => void load());
+
+setStatus(`Loading ${settings.location.name}…`);
+void load();
+frameId = requestAnimationFrame(frame);

@@ -1,0 +1,14 @@
+{
+  "domain": "weather_window",
+  "name": "Weather Window",
+  "codeowners": ["@judevincy"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/judevincy/weather-window",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/judevincy/weather-window/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

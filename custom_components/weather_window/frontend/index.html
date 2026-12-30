@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1024" />
+    <title>Weather Window</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141b3a'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23ffc37a'/%3E%3Cpath d='M0 22q8-6 16-1t16-2v13H0z' fill='%23070a16'/%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="./assets/index-D2Ac5DLf.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DJ98vu9N.css">
+  </head>
+  <body>
+    <canvas id="sky" tabindex="0" aria-label="360 degree sky panorama. Drag or use the arrow keys to look around."></canvas>
+
+    <div class="ui" id="ui">
+      <div class="compass" id="compass" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="search glass">
+          <input id="search" type="search" placeholder="Search city" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="results" aria-label="Search city" />
+          <ul id="results" class="glass" role="listbox" hidden></ul>
+        </div>
+        <select id="preset" class="glass" aria-label="Preset places"></select>
+        <output id="heading" class="glass heading" aria-label="View heading"></output>
+        <div class="buttons glass">
+          <button id="sound" type="button" aria-pressed="false">Sound off</button>
+          <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume" />
+          <button id="unit" type="button" aria-label="Temperature unit">°C</button>
+          <button id="quality" type="button" aria-label="Render quality">HQ</button>
+          <button id="zen" type="button" title="Zen mode (H)">Zen</button>
+        </div>
+      </header>
+
+      <aside class="telemetry glass" aria-label="Current conditions">
+        <div class="place" id="place"></div>
+        <div class="main"><span id="temp">–</span><span id="condition"></span></div>
+        <div class="feels" id="feels"></div>
+        <dl>
+          <dt>Wind</dt><dd><span id="wind-arrow" aria-hidden="true">↑</span> <span id="wind"></span></dd>
+          <dt>Precip</dt><dd id="precip"></dd>
+          <dt>Visibility</dt><dd id="visibility"></dd>
+        </dl>
+        <div class="clouds" aria-label="Cloud cover by altitude">
+          <span>L</span><i><b id="cloud-low"></b></i>
+          <span>M</span><i><b id="cloud-mid"></b></i>
+          <span>H</span><i><b id="cloud-high"></b></i>
+        </div>
+      </aside>
+
+      <footer class="scrubber glass">
+        <button id="play" type="button" aria-label="Play timelapse">▶</button>
+        <select id="speed" aria-label="Timelapse speed">
+          <option value="0.5">0.5 h/s</option>
+          <option value="1" selected>1 h/s</option>
+          <option value="3">3 h/s</option>
+          <option value="8">8 h/s</option>
+        </select>
+        <div class="track">
+          <output id="when"></output>
+          <input id="time" type="range" min="0" max="1" step="0.01" aria-label="Forecast time" />
+          <div class="days" id="days" aria-hidden="true"></div>
+        </div>
+        <button id="now" type="button">Now</button>
+      </footer>
+    </div>
+
+    <button id="reveal" type="button" class="glass" hidden title="Show controls (H)">Show controls</button>
+    <div id="status" class="glass" role="status" hidden></div>
+    <noscript>Weather Window needs JavaScript and WebGL.</noscript>
+  </body>
+</html>

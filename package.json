@@ -1,0 +1,20 @@
+{
+  "name": "weather-window",
+  "private": true,
+  "license": "MIT",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:ha": "tsc --noEmit && vite build --outDir custom_components/weather_window/frontend --emptyOutDir",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

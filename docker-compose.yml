@@ -1,0 +1,9 @@
+services:
+  weather-window:
+    build: .
+    image: weather-window:latest
+    container_name: weather-window
+    restart: unless-stopped
+    ports:
+      # WEATHER_WINDOW_BIND=127.0.0.1 keeps it local (e.g. behind a reverse proxy or tunnel).
+      - "${WEATHER_WINDOW_BIND:-0.0.0.0}:${WEATHER_WINDOW_PORT:-8090}:80"
