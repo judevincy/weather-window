@@ -19,6 +19,8 @@ export interface Settings {
   autoPan: boolean;
   /** Move to the next scenery every few minutes. */
   cycle: boolean;
+  /** Camera view: lens width set by pinching, degrees. Null uses the usual width. */
+  cameraFov: number | null;
 }
 
 const KEY = 'weather-window:settings';
@@ -65,6 +67,7 @@ export function loadSettings(): Settings {
     frame: FRAMES.includes(s.frame as Frame) ? (s.frame as Frame) : 'none',
     autoPan: s.autoPan === true,
     cycle: s.cycle === true,
+    cameraFov: typeof s.cameraFov === 'number' ? Math.min(110, Math.max(35, s.cameraFov)) : null,
   };
 }
 

@@ -3,6 +3,7 @@ import { AudioEngine } from './audio/audioEngine';
 import { clearQueryLocation, homeLocation, loadSettings, saveSettings } from './config';
 import { deriveScene, smoothstep, type Scene } from './render/lighting';
 import { Renderer } from './render/renderer';
+import { CameraView } from './ui/camera';
 import { Compass, hasCompass } from './ui/compass';
 import { byId } from './ui/format';
 import { Panorama } from './ui/panorama';
@@ -43,6 +44,12 @@ const status = byId('status');
 function setStatus(message: string): void {
   status.textContent = message;
   status.hidden = !message;
+}
+
+/** Shows a message for a few seconds, unless something newer replaces it. */
+function notify(message: string): void {
+  setStatus(message);
+  window.setTimeout(() => status.textContent === message && setStatus(''), 6000);
 }
 
 let renderer: Renderer;
@@ -216,8 +223,7 @@ async function startCompass(tapped: boolean): Promise<void> {
   const explain = (message: string): void => {
     stopCompass();
     if (!tapped) return; // stay quiet when it was only an automatic attempt
-    setStatus(message);
-    window.setTimeout(() => status.textContent === message && setStatus(''), 6000);
+    notify(message);
   };
   if (!window.isSecureContext) return explain('The compass needs the https:// address of this page.');
   try {
@@ -246,6 +252,58 @@ if (hasCompass()) {
   // Dragging takes over for this visit; the preference is unchanged.
   panorama.onManual = () => compass.active && stopCompass();
   if (settings.compass) void startCompass(false);
+}
+
+// --- camera view (phones and tablets) ----------------------------------------
+
+const cameraButton = byId<HTMLButtonElement>('camera-toggle');
+const camera = new CameraView(settings.cameraFov, (cameraFov) => saveSettings({ cameraFov }), () => closeCamera());
+let cameraWanted = false;
+let compassBefore = false;
+
+function closeCamera(): void {
+  if (!cameraWanted) return;
+  cameraWanted = false;
+  camera.close();
+  document.body.classList.remove('camera');
+  cameraButton.setAttribute('aria-pressed', 'false');
+  cameraButton.textContent = 'Camera';
+  byId('align-reset').hidden = true;
+  if (!compassBefore) stopCompass();
+}
+
+async function openCamera(): Promise<void> {
+  if (!window.isSecureContext || !navigator.mediaDevices) return notify('The camera needs the https:// address of this page.');
+  cameraWanted = true;
+  compassBefore = compass.active;
+  cameraButton.setAttribute('aria-pressed', 'true');
+  const fail = (message: string): void => {
+    if (!cameraWanted) return;
+    closeCamera();
+    notify(message);
+  };
+  // Motion first: iOS only shows that prompt directly after the tap.
+  const motion = await compass.start().catch(() => 'refused' as const);
+  if (motion !== 'on') return fail('The camera view needs motion access to know where you point it.');
+  try {
+    if (!(await camera.open())) return;
+  } catch (err) {
+    const refused = (err as Error).name === 'NotAllowedError';
+    return fail(refused ? 'Camera access was refused. Allow it in your browser or app settings.' : 'No camera available.');
+  }
+  document.body.classList.add('camera');
+  cameraButton.textContent = 'Close camera';
+  if (home && (home.lat !== settings.location.lat || home.lon !== settings.location.lon)) {
+    notify(`This is the sky over ${settings.location.name}. Close the camera and pick ${home.name} for where you are.`);
+  } else notify('Drag to line it up with the real sun or moon. Pinch to resize.');
+  window.setTimeout(() => {
+    if (camera.active && !compass.pose) fail('No compass reading from this device, so the sky cannot be lined up.');
+  }, 4000);
+}
+
+if (hasCompass()) {
+  cameraButton.hidden = false;
+  cameraButton.addEventListener('click', () => (cameraWanted ? closeCamera() : void openCamera()));
 }
 
 // --- animation ---------------------------------------------------------------
@@ -332,7 +390,12 @@ function frame(stamp: number): void {
   const daylight = (0.3 + 0.7 * smoothstep(-9, 12, scene.sun.alt)).toFixed(2);
   if (pane.style.getPropertyValue('--daylight') !== daylight) pane.style.setProperty('--daylight', daylight);
   const flash = lightning(seconds, shown.thunder, panorama.yaw);
-  renderer.render({
+  if (camera.active) {
+    camera.render({
+      scene, time: time + timeOffset, live, location: settings.location, timezone: forecast.timezone,
+      windFrom: shown.wind_direction_10m, windSpeed: shown.wind_speed_10m, pose: compass.pose, dt,
+    });
+  } else renderer.render({
     scene,
     yaw: panorama.yaw,
     time: seconds,
@@ -360,6 +423,7 @@ function frame(stamp: number): void {
 
 document.addEventListener('visibilitychange', () => {
   cancelAnimationFrame(frameId);
+  if (document.hidden) closeCamera(); // never film in the background
   if (!document.hidden) {
     last = performance.now();
     refreshIfDue();
