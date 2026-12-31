@@ -44,7 +44,8 @@ Built with Claude.
 Needs Home Assistant 2026.12 or newer.
 
 ### 1. Download it
-- **Marketplace / HACS (recommended):** open the **⋮** menu, choose **Custom repositories**, add `https://github.com/judevincy/weather-window` with type **Integration**, then download **Weather Window**.
+- **Marketplace / HACS (recommended):** search for **Weather Window** and download it.
+- **If it does not show up in search:** open the **⋮** menu, choose **Custom repositories**, add `https://github.com/judevincy/weather-window` with type **Integration**, then download it.
 - **By hand:** choose **Code > Download ZIP** and copy `custom_components/weather_window` into `/config/custom_components/`.
 
 ### 2. Restart Home Assistant
